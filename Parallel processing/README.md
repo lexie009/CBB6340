@@ -136,23 +136,3 @@ Each rank could read an input shard, sample sorting keys and participate in sele
 Typed buffers and batched exchanges, such as `Alltoallv`, would help control communication costs. Partitions exceeding local RAM would require external sorting, with sorted runs written to disk and merged in bounded memory. Sampling and partition balance would need attention because skewed keys could overload individual ranks.
 
 At this scale, performance would depend on network traffic, disk throughput, available memory and load balance as well as CPU time. MPI would provide cross-node coordination, while an external-memory design would handle partitions larger than RAM.
-
-## Reproducing the Experiment
-
-Keep `merge_sort.py`, `test_merge_sort.py` and `benchmark.py` in the same directory, then run the following commands.
-
-```bash
-python -m pip install numpy matplotlib
-python -m unittest -v test_merge_sort
-python benchmark.py --workers 2 4 8 --powers 12 14 16 18 20 --repeats 3 --out results
-```
-
-The benchmark saves the following outputs.
-
-| File | Contents |
-|---|---|
-| `results/trials.csv` | Raw timings for individual trials |
-| `results/summary.csv` | Median runtimes, time ratios and speedups |
-| `results/scaling.png` | Log-log scaling figure |
-
-Place this README in the project root so that its relative image link resolves on GitHub.

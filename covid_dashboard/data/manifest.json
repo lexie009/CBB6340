@@ -1,0 +1,18 @@
+{
+  "prepared_utc": "2026-12-10T21:01:32.993860+00:00",
+  "source_urls": {
+    "us-counties-2020.csv": "https://raw.githubusercontent.com/nytimes/covid-19-data/master/us-counties-2020.csv",
+    "us-counties-2021.csv": "https://raw.githubusercontent.com/nytimes/covid-19-data/master/us-counties-2021.csv",
+    "us-counties-2022.csv": "https://raw.githubusercontent.com/nytimes/covid-19-data/master/us-counties-2022.csv",
+    "us-counties-2023.csv": "https://raw.githubusercontent.com/nytimes/covid-19-data/master/us-counties-2023.csv",
+    "us-states.csv": "https://raw.githubusercontent.com/nytimes/covid-19-data/master/us-states.csv",
+    "counties.geojson": "https://raw.githubusercontent.com/plotly/datasets/master/geojson-counties-fips.json",
+    "NYT_LICENSE": "https://raw.githubusercontent.com/nytimes/covid-19-data/master/LICENSE",
+    "NYT_README.md": "https://raw.githubusercontent.com/nytimes/covid-19-data/master/README.md"
+  },
+  "min_date": "2020-01-21",
+  "max_date": "2023-03-23",
+  "county_rows": 3525161,
+  "state_rows": 61942,
+  "county_entities": 3278
+}

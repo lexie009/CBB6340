@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COVID Atlas — U.S. county histories</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/assets/plotly.js"></script>
+<script defer src="/static/app.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <a class="brand" href="/">COVID<span class="brand-mark">/</span>ATLAS<span class="brand-dot"></span></a>
+  <nav aria-label="Sections"><a href="#explore">Explore the map</a><a href="#comparison">Compare histories</a><a href="#methodology">About the data ↗</a></nav>
+  <span class="archive"><span></span> HISTORICAL ARCHIVE</span>
+</header>
+<main>
+<section class="intro">
+  <div><p class="eyebrow">UNITED STATES · 2020—2023</p><h1>Every county has<br>its own <em>COVID story.</em></h1>
+  <p class="lede">Explore reported cases and deaths across the United States.<br>Choose a place. Follow its history. Put it in perspective.</p></div>
+  <aside class="intro-note"><div class="mini-line"></div><p>One shared pandemic.<br>Thousands of local histories.</p><span>Data from The New York Times</span><a href="https://github.com/nytimes/covid-19-data" target="_blank" rel="noreferrer">Explore the source ↗</a></aside>
+</section>
+
+<div id="status" role="status" aria-live="polite">Loading the historical archive…</div>
+<section class="filterbar" aria-label="Map controls" id="explore">
+ <label>MEASURE<select id="metric"><option value="cases">Reported cases</option><option value="deaths">Reported deaths</option></select></label>
+ <label>MAP SNAPSHOT<input type="date" id="snapshot"></label>
+ <label>STATE<select id="state"><option value="">All states & territories</option></select></label>
+ <div class="search-control">
+  <label for="county-search">SEARCH COUNTIES</label>
+  <input id="county-search" type="search" placeholder="Search county or state…" autocomplete="off"
+   role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="county-results">
+  <div id="county-results" role="listbox" aria-label="Matching counties" hidden></div>
+  <span id="search-status" class="sr-only" role="status" aria-live="polite"></span>
+ </div>
+ <label class="area-control">COUNTY / REPORTING AREA<select id="county" aria-label="County or reporting area"></select></label>
+ <button id="reset" class="reset" type="button">Reset view ↺</button>
+</section>
+
+<section class="map-layout">
+ <article class="panel map-panel">
+  <div class="panel-head"><div><p class="eyebrow">THE GEOGRAPHIC PICTURE</p><h2 id="map-title">Cumulative reported cases</h2></div><label class="scale-label">Color scale<select id="scale"><option value="log">Logarithmic</option><option value="linear">Linear</option></select></label></div>
+  <div class="map-subline"><span id="map-date">As of —</span><span>Hover for counts · Click a county to compare ↓</span></div>
+  <div id="map" role="img" aria-label="Interactive county choropleth map"></div>
+  <div class="map-foot"><span class="legend-note"><i></i> Lighter → fewer · Darker → more</span><span id="coverage"></span></div>
+ </article>
+ <aside class="panel ranking-panel"><p class="eyebrow">ON THIS SNAPSHOT</p><h2>Largest reported totals</h2><p class="muted">Absolute counts reflect population size.</p><div id="ranking"></div><p class="rank-note">Includes combined reporting areas.<br>Select any row to compare its history.</p></aside>
+</section>
+
+<section class="panel comparison" id="comparison">
+ <div class="comparison-top"><div><p class="eyebrow">LOCAL CONTEXT</p><h2 id="selection-title">New Haven County, Connecticut</h2><p class="muted" id="series-subtitle">County and state histories on separate, labeled axes.</p></div><a class="download" id="download" href="/api/download">Download CSV ↓</a></div>
+ <div class="stats">
+  <div><span id="county-stat-label">COUNTY CASES</span><strong id="county-stat">—</strong><small id="county-asof"></small></div>
+  <div><span id="state-stat-label">STATE CASES</span><strong id="state-stat">—</strong><small id="state-asof"></small></div>
+  <div><span>SHARE OF STATE TOTAL</span><strong id="share-stat">—</strong><small>At the end of the selected range</small></div>
+ </div>
+ <div class="series-controls"><div class="segmented" role="group" aria-label="Time series display"><button id="cumulative" class="active" type="button">Cumulative total</button><button id="daily" type="button">Daily change · 7-day mean</button></div><div class="date-range"><label>From<input id="start" type="date"></label><label>To<input id="end" type="date"></label></div></div>
+ <div id="trend" role="img" aria-label="County and state COVID-19 time series"></div>
+ <p class="chart-note" id="trend-note">County uses the red left axis. State uses the orange right axis. Compare timing and direction using the labeled scales.</p>
+</section>
+
+<section class="about" id="methodology">
+ <div><p class="eyebrow">READING THIS ARCHIVE</p><h2>The numbers need context.</h2></div>
+ <details open><summary>Reported counts & corrections</summary><p>Cases and deaths are cumulative reported counts, including confirmed and probable where available. Daily change is the difference between consecutive calendar days, followed by a trailing 7-day mean. Negative corrections stay visible. These are reporting dates. Missing observations remain gaps in the time series.</p></details>
+ <details><summary>Geography & missing records</summary><p>Names follow the supplied Census-derived map labels, including parishes, boroughs and independent cities. NYC is one five-county reporting area with a combined boundary. Other unmatched reporting areas are accessible in the selector and rankings. Snapshot maps carry forward the last available observation and show its actual report date on hover. Areas with no earlier record display zero as “before first report.” Missing values remain unfilled.</p></details>
+ <details><summary>Sources & archive period</summary><p>COVID-19 counts from <a href="https://github.com/nytimes/covid-19-data" target="_blank" rel="noreferrer">The New York Times</a>, based on state and local health agency reports. County boundaries and geographic labels from <a href="https://github.com/plotly/datasets/blob/master/geojson-counties-fips.json" target="_blank" rel="noreferrer">Plotly’s county GeoJSON</a>. NYT’s daily archive ends March 23, 2023. Missouri reporting units and Alaska boundary changes can differ from the supplied county shapes. State totals come directly from NYT state data.</p></details>
+</section>
+<footer><a class="brand" href="/">COVID<span class="brand-mark">/</span>ATLAS</a><span>Data from The New York Times · Boundaries via Plotly</span><span>A historical data exploration · Flask + Plotly</span></footer>
+</main>
+</body>
+</html>

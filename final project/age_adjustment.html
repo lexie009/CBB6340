@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Age Adjustment Comparison</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 0 20px;
+            color: #263238;
+            line-height: 1.5;
+        }
+
+        nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-bottom: 40px;
+        }
+
+        nav a {
+            color: #175c62;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        h1, h2 {
+            color: #175c62;
+        }
+
+        .controls {
+            background: #f2f7f6;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        select, button {
+            font-size: 16px;
+            padding: 8px;
+            margin-left: 8px;
+        }
+
+        button {
+            background: #175c62;
+            color: white;
+            border: 0;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        th, td {
+            border: 1px solid #d9e3e2;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #f2f7f6;
+        }
+
+        .bar-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 12px 0;
+        }
+
+        .bar-label {
+            width: 150px;
+            flex-shrink: 0;
+        }
+
+        .bar-track {
+            width: 100%;
+            background: #e7efee;
+        }
+
+        .bar {
+            background: #16857f;
+            color: white;
+            padding: 6px;
+            box-sizing: border-box;
+            min-width: 45px;
+        }
+
+        .note {
+            font-size: 14px;
+            color: #52615f;
+        }
+
+        #error {
+            color: #b3261e;
+        }
+    </style>
+</head>
+
+<body>
+    <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/association">Association</a>
+        <a href="/clustering">Clustering</a>
+        <a href="/age-adjustment">Age adjustment</a>
+        <a href="/docs">API documentation</a>
+    </nav>
+
+    <h1>Comparing Crude and Age-Adjusted Rankings</h1>
+
+    <p>
+        Compare records in the highest diabetes prevalence group using
+        crude and age-adjusted estimates.
+    </p>
+
+    <div class="controls">
+        <label for="top-pct">Highest percentage:</label>
+
+        <select id="top-pct">
+            <option value="5">Top 5%</option>
+            <option value="10" selected>Top 10%</option>
+            <option value="20">Top 20%</option>
+        </select>
+
+        <button id="run-button">Update results</button>
+    </div>
+
+    <p id="status" aria-live="polite"></p>
+    <p id="error" role="alert"></p>
+
+    <div id="summary"></div>
+
+    <h2>Records in either high-prevalence group</h2>
+    <div id="table-container"></div>
+
+    <p class="note">
+        Records tied at a cutoff are included, so each group may contain
+        more than the selected percentage. Jaccard overlap is the number
+        in both groups divided by the number in either group.
+    </p>
+
+    <script>
+        const button = document.getElementById("run-button");
+        const status = document.getElementById("status");
+        const error = document.getElementById("error");
+        const summary = document.getElementById("summary");
+        const tableContainer = document.getElementById("table-container");
+
+        function addBar(label, value, maxValue) {
+            const row = document.createElement("div");
+            row.className = "bar-row";
+
+            const labelElement = document.createElement("div");
+            labelElement.className = "bar-label";
+            labelElement.textContent = label;
+
+            const track = document.createElement("div");
+            track.className = "bar-track";
+
+            const bar = document.createElement("div");
+            bar.className = "bar";
+            bar.style.width = `${maxValue ? value / maxValue * 100 : 0}%`;
+            bar.textContent = value;
+
+            track.appendChild(bar);
+            row.appendChild(labelElement);
+            row.appendChild(track);
+            summary.appendChild(row);
+        }
+
+        function createTable(memberships) {
+            const table = document.createElement("table");
+            const header = table.createTHead().insertRow();
+
+            const columns = [
+                "County",
+                "State",
+                "Crude %",
+                "Adjusted %",
+                "Group"
+            ];
+
+            columns.forEach(text => {
+                const th = document.createElement("th");
+                th.scope = "col";
+                th.textContent = text;
+                header.appendChild(th);
+            });
+
+            const labels = {
+                crude_only: "Crude only",
+                both_lists: "Both",
+                adjusted_only: "Adjusted only"
+            };
+
+            const body = table.createTBody();
+
+            memberships.forEach(item => {
+                const row = body.insertRow();
+
+                [
+                    item.county_name ?? "Unknown",
+                    item.state,
+                    item.diabetes_crude,
+                    item.diabetes_adj,
+                    labels[item.membership] || item.membership
+                ].forEach(value => {
+                    row.insertCell().textContent = value;
+                });
+            });
+
+            tableContainer.appendChild(table);
+        }
+
+        async function loadComparison() {
+            const topPct = document.getElementById("top-pct").value;
+
+            status.textContent = "Loading results...";
+            error.textContent = "";
+            summary.innerHTML = "";
+            tableContainer.innerHTML = "";
+            button.disabled = true;
+
+            try {
+                const response = await fetch(
+                    `/api/analysis/age-adjustment?top_pct=${encodeURIComponent(topPct)}`
+                );
+
+                if (!response.ok) {
+                    throw new Error(`API request failed (${response.status})`);
+                }
+
+                const data = await response.json();
+
+                if (data.status !== "ok") {
+                    status.textContent = data.reason || "Insufficient data.";
+                    return;
+                }
+
+                status.textContent =
+                    `${data.n_paired.toLocaleString()} paired records | ` +
+                    `Jaccard overlap: ${data.jaccard_overlap_pct.toFixed(1)}%`;
+
+                const maxValue = Math.max(
+                    data.crude_only,
+                    data.both_lists,
+                    data.adjusted_only
+                );
+
+                addBar("Crude only", data.crude_only, maxValue);
+                addBar("Both groups", data.both_lists, maxValue);
+                addBar("Adjusted only", data.adjusted_only, maxValue);
+
+                createTable(data.memberships);
+
+            } catch (err) {
+                status.textContent = "";
+                error.textContent = err.message;
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        button.addEventListener("click", loadComparison);
+        loadComparison();
+    </script>
+</body>
+</html>

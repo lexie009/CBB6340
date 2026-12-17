@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Association Analysis</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 0 20px;
+            color: #263238;
+            line-height: 1.5;
+        }
+
+        nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-bottom: 40px;
+        }
+
+        nav a {
+            color: #175c62;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        h1 {
+            color: #175c62;
+        }
+
+        .controls {
+            background: #f2f7f6;
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        select, input, button {
+            font-size: 16px;
+            padding: 8px;
+            margin: 6px;
+        }
+
+        button {
+            background: #175c62;
+            color: white;
+            border: 0;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        svg {
+            max-width: 100%;
+            height: auto;
+            border: 1px solid #d9e3e2;
+            margin-top: 20px;
+        }
+
+        .note {
+            color: #52615f;
+            font-size: 14px;
+        }
+
+        #error {
+            color: #b3261e;
+        }
+    </style>
+</head>
+
+<body>
+    <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/association">Association</a>
+        <a href="/clustering">Clustering</a>
+        <a href="/age-adjustment">Age adjustment</a>
+        <a href="/docs">API documentation</a>
+    </nav>
+
+    <h1>Association with Diabetes</h1>
+
+    <p>
+        Compare age-adjusted county-level diabetes estimates with
+        obesity or lack of leisure-time physical activity.
+    </p>
+
+    <div class="controls">
+        <label for="exposure">Measure:</label>
+
+        <select id="exposure">
+            <option value="LPA">Physical inactivity</option>
+            <option value="OBESITY">Obesity</option>
+        </select>
+
+        <label for="state">State abbreviation:</label>
+        <input
+            id="state"
+            type="text"
+            maxlength="2"
+            placeholder="All states"
+        >
+
+        <button id="run-button">Update results</button>
+    </div>
+
+    <p id="status" aria-live="polite"></p>
+    <p id="error" role="alert"></p>
+
+    <div id="chart"></div>
+
+    <p class="note">
+        Each point represents a record returned by the API.
+        The coefficient is Spearman's rank correlation. County-level
+        association does not establish causation or individual-level risk.
+    </p>
+
+    <script>
+        const button = document.getElementById("run-button");
+        const status = document.getElementById("status");
+        const error = document.getElementById("error");
+        const chart = document.getElementById("chart");
+
+        const svgNamespace = "http://www.w3.org/2000/svg";
+
+        function svgElement(name, attributes) {
+            const element = document.createElementNS(svgNamespace, name);
+
+            for (const [key, value] of Object.entries(attributes)) {
+                element.setAttribute(key, value);
+            }
+
+            return element;
+        }
+
+        function addText(svg, x, y, text, options = {}) {
+            const element = svgElement("text", {
+                x,
+                y,
+                "font-size": options.size || 13,
+                "text-anchor": options.anchor || "middle",
+                fill: "#263238"
+            });
+
+            if (options.transform) {
+                element.setAttribute("transform", options.transform);
+            }
+
+            element.textContent = text;
+            svg.appendChild(element);
+        }
+
+        function drawScatter(points, xLabel) {
+            const width = 820;
+            const height = 500;
+            const left = 85;
+            const right = 30;
+            const top = 30;
+            const bottom = 75;
+
+            const plotWidth = width - left - right;
+            const plotHeight = height - top - bottom;
+
+            const xMax = Math.max(...points.map(p => p.exposure_pct)) * 1.05;
+            const yMax = Math.max(...points.map(p => p.diabetes_pct)) * 1.05;
+
+            const svg = svgElement("svg", {
+                viewBox: `0 0 ${width} ${height}`,
+                role: "img",
+                "aria-label": `Scatterplot of ${xLabel} and diabetes`
+            });
+
+            for (let i = 0; i <= 5; i++) {
+                const x = left + plotWidth * i / 5;
+                const y = top + plotHeight - plotHeight * i / 5;
+
+                svg.appendChild(svgElement("line", {
+                    x1: x,
+                    y1: top,
+                    x2: x,
+                    y2: top + plotHeight,
+                    stroke: "#e3eceb"
+                }));
+
+                svg.appendChild(svgElement("line", {
+                    x1: left,
+                    y1: y,
+                    x2: left + plotWidth,
+                    y2: y,
+                    stroke: "#e3eceb"
+                }));
+
+                addText(svg, x, top + plotHeight + 20, (xMax * i / 5).toFixed(1));
+                addText(svg, left - 12, y + 4, (yMax * i / 5).toFixed(1), {
+                    anchor: "end"
+                });
+            }
+
+            points.forEach(point => {
+                const x = left + (point.exposure_pct / xMax) * plotWidth;
+                const y = top + plotHeight -
+                    (point.diabetes_pct / yMax) * plotHeight;
+
+                const circle = svgElement("circle", {
+                    cx: x,
+                    cy: y,
+                    r: 3,
+                    fill: "#16857f",
+                    "fill-opacity": 0.4
+                });
+
+                const title = svgElement("title", {});
+                title.textContent =
+                    `${point.county_name || "Unknown"}, ${point.state}: ` +
+                    `${xLabel} ${point.exposure_pct}%, ` +
+                    `diabetes ${point.diabetes_pct}%`;
+
+                circle.appendChild(title);
+                svg.appendChild(circle);
+            });
+
+            addText(
+                svg,
+                left + plotWidth / 2,
+                height - 18,
+                `${xLabel} (%)`,
+                {size: 15}
+            );
+
+            addText(
+                svg,
+                20,
+                top + plotHeight / 2,
+                "Diabetes (%)",
+                {
+                    size: 15,
+                    transform: `rotate(-90 20 ${top + plotHeight / 2})`
+                }
+            );
+
+            chart.appendChild(svg);
+        }
+
+        async function loadAssociation() {
+            const exposure = document.getElementById("exposure").value;
+            const state = document.getElementById("state").value.trim().toUpperCase();
+
+            status.textContent = "Loading results...";
+            error.textContent = "";
+            chart.innerHTML = "";
+            button.disabled = true;
+
+            try {
+                if (state && !/^[A-Z]{2}$/.test(state)) {
+                    throw new Error("Enter a two-letter state abbreviation.");
+                }
+
+                const params = new URLSearchParams({exposure});
+
+                if (state) {
+                    params.set("state", state);
+                }
+
+                const response = await fetch(
+                    `/api/analysis/association?${params.toString()}`
+                );
+
+                if (!response.ok) {
+                    throw new Error(`API request failed (${response.status})`);
+                }
+
+                const data = await response.json();
+
+                if (data.status !== "ok") {
+                    status.textContent = data.reason || "Insufficient data.";
+                    return;
+                }
+
+                status.textContent =
+                    `Records: ${data.n.toLocaleString()} | ` +
+                    `Spearman correlation: ${data.rho.toFixed(3)}`;
+
+                const label = exposure === "LPA"
+                    ? "Physical inactivity"
+                    : "Obesity";
+
+                drawScatter(data.points, label);
+
+            } catch (err) {
+                status.textContent = "";
+                error.textContent = err.message;
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        button.addEventListener("click", loadAssociation);
+        loadAssociation();
+    </script>
+</body>
+</html>

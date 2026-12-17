@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>County Health Clusters</title>
+
+    <style>
+
+        nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            margin-bottom: 40px;
+        }
+
+        nav a {
+            color: #175c62;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 950px;
+            margin: 40px auto;
+            padding: 0 20px;
+            color: #263238;
+            line-height: 1.5;
+        }
+
+        h1 {
+            color: #175c62;
+        }
+
+        .controls {
+            margin: 25px 0;
+            padding: 20px;
+            background: #f2f7f6;
+            border-radius: 8px;
+        }
+
+        select, button {
+            font-size: 16px;
+            padding: 8px 12px;
+            margin-left: 8px;
+        }
+
+        button {
+            background: #175c62;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0d4449;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            border: 1px solid #d9e3e2;
+            padding: 14px;
+            text-align: center;
+        }
+
+        th {
+            background: #f2f7f6;
+        }
+
+        td.value {
+            font-weight: bold;
+        }
+
+        .note {
+            color: #52615f;
+            font-size: 14px;
+        }
+
+        #error {
+            color: #b3261e;
+        }
+    </style>
+</head>
+
+<body>
+<nav aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/association">Association</a>
+    <a href="/clustering">Clustering</a>
+    <a href="/age-adjustment">Age adjustment</a>
+    <a href="/docs">API documentation</a>
+</nav>
+    <h1>County Health Clusters</h1>
+
+    <p>
+        Explore groups of counties with similar age-adjusted diabetes,
+        obesity, and physical inactivity estimates.
+    </p>
+
+    <div class="controls">
+        <label for="cluster-count">Number of clusters:</label>
+        <select id="cluster-count">
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+        </select>
+
+        <button id="run-button">Update results</button>
+    </div>
+
+    <p id="status" aria-live="polite"></p>
+    <p id="error" role="alert"></p>
+
+    <div id="results"></div>
+
+    <p class="note">
+        Each cell shows the unweighted average percentage across counties
+        in that cluster. Darker colors indicate higher values within the
+        same measure. Cluster numbers are labels and may change when the
+        number of clusters changes.
+    </p>
+
+    <script>
+        const runButton = document.getElementById("run-button");
+        const clusterCount = document.getElementById("cluster-count");
+        const status = document.getElementById("status");
+        const error = document.getElementById("error");
+        const results = document.getElementById("results");
+
+        function cellColor(value, min, max) {
+            const scale = max === min ? 0.5 : (value - min) / (max - min);
+            const lightness = 94 - scale * 38;
+            return `hsl(174, 50%, ${lightness}%)`;
+        }
+
+        async function loadClusters() {
+            const k = clusterCount.value;
+
+            status.textContent = "Loading results...";
+            error.textContent = "";
+            results.innerHTML = "";
+            runButton.disabled = true;
+
+            try {
+                const response = await fetch(
+                    `/api/analysis/clustering?k=${encodeURIComponent(k)}`
+                );
+
+                if (!response.ok) {
+                    throw new Error(`API request failed (${response.status})`);
+                }
+
+                const data = await response.json();
+                const clusters = data.clusters;
+
+                const measures = [
+                    {key: "diabetes_avg_pct", label: "Diabetes"},
+                    {key: "obesity_avg_pct", label: "Obesity"},
+                    {key: "inactivity_avg_pct", label: "Physical inactivity"}
+                ];
+
+                status.textContent =
+                    `${data.n_counties.toLocaleString()} counties included.`;
+
+                const table = document.createElement("table");
+                const caption = document.createElement("caption");
+                caption.textContent =
+                    "Average age-adjusted percentages by cluster";
+                table.appendChild(caption);
+
+                const header = table.createTHead().insertRow();
+
+                ["Cluster", "Counties", ...measures.map(m => m.label)]
+                    .forEach(text => {
+                        const th = document.createElement("th");
+                        th.scope = "col";
+                        th.textContent = text;
+                        header.appendChild(th);
+                    });
+
+                const body = table.createTBody();
+
+                clusters.forEach(cluster => {
+                    const row = body.insertRow();
+
+                    const clusterCell = document.createElement("th");
+                    clusterCell.scope = "row";
+                    clusterCell.textContent = `Cluster ${cluster.cluster}`;
+                    row.appendChild(clusterCell);
+
+                    row.insertCell().textContent = cluster.county_count;
+
+                    measures.forEach(measure => {
+                        const values = clusters.map(item => item[measure.key]);
+                        const value = cluster[measure.key];
+                        const cell = row.insertCell();
+
+                        cell.className = "value";
+                        cell.textContent = `${value.toFixed(2)}%`;
+                        cell.style.backgroundColor = cellColor(
+                            value,
+                            Math.min(...values),
+                            Math.max(...values)
+                        );
+                    });
+                });
+
+                results.appendChild(table);
+            } catch (err) {
+                status.textContent = "";
+                error.textContent = `Could not load results: ${err.message}`;
+            } finally {
+                runButton.disabled = false;
+            }
+        }
+
+        runButton.addEventListener("click", loadClusters);
+        loadClusters();
+    </script>
+</body>
+</html>
